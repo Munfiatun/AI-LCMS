@@ -115,6 +115,10 @@ def main() -> int:
                 skipped_count = int(skipped.group(1)) if skipped else 0
                 if p.returncode != 0:
                     status = "FAIL"
+                    # Synthetic CI fixtures only: print redacted tail of failing
+                    # PHPUnit diagnostics so a reproducible failure is actionable.
+                    sanitized = re.sub(r"(?i)(password|api_key|token|secret)(\\s*[=:]\\s*)[^\\s,]+", r"\\1\\2[REDACTED]", output)
+                    print(f"DIAGNOSTIC {item['tc']} (synthetic CI only):\\n{sanitized[-10000:]}", flush=True)
                 elif passed < 1 or skipped_count:
                     status = "BLOCKED"
                 else:
