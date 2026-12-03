@@ -1,0 +1,75 @@
+name: R5 ISO 25010 Technical Evidence (no respondents)
+
+on:
+  pull_request:
+    branches:
+      - research/r5-ui-ux-simplification
+
+permissions:
+  contents: read
+
+jobs:
+  scoped-product-quality-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+      DB_URL: ""
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+
+    steps:
+      - name: Checkout exact pull request commit
+        uses: actions/checkout@v5
+
+      - name: Set up PHP, SQLite, and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies and verify isolated environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_CONNECTION" = sqlite
+          test "$DB_DATABASE" = ":memory:"
+          test -z "$DB_URL"
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run traceable technical acceptance cases (TC01, TC02, TC03, TC13, TC14, TC16)
+        id: acceptance
+        run: python3 scripts/research/r5_iso25010_technical_acceptance.py
+
+      - name: Show auditable limited-scope results in job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f artifacts/r5-iso25010-technical/summary.md ]; then
+            cat artifacts/r5-iso25010-technical/summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'BLOCKED: scoped results were not generated.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Preserve synthetic-only machine-readable and human-readable evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: r5-iso-25010-scoped-technical-evidence
+          path: artifacts/r5-iso25010-technical/
+          if-no-files-found: warn
+          retention-days: 30
