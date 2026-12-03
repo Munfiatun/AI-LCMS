@@ -119,3 +119,90 @@ Dua run pertama [#47137135332](https://github.com/Munfiatun/AI-LCMS/actions/runs
 **Tidak boleh dinyatakan:** `AI-LCMS telah dinyatakan memenuhi ISO 25010:2023 dan ISO 25019:2023 secara keseluruhan`, `algoritma telah divalidasi ahli`, atau `guru/siswa puas dengan aplikasi`. Belum ada observasi responden, hasil kuesioner, benchmark 20 concurrent virtual users/p95 yang didedikasikan untuk indikator TC04, ataupun audit aksesibilitas asistif lengkap.
 
 **Langkah kelanjutan:** tinjau hasil bersama pembimbing, lengkapi TC04/TC06/TC08 dan indikator kritis lainnya bila diperlukan, serta putuskan secara metodologis apakah pengujian ISO 25019:2023 akan menjadi studi terpisah.
+
+
+---
+
+## 9. Ekstensi evaluasi seluruh kisi-kisi TC01–TC20 (3 Desember 2026)
+
+**Baseline bukti nyata:** `7b8f420e0a03ccc58f8c233fc15f70b01b553beb` (PR #39), [GitHub Actions #47140506469](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506469). Dua job baru **success** dalam menjalankan evaluasi; ini tidak berarti hasil metrik semuanya lulus.
+
+Dokumen lengkap tetap menggunakan isi kisi-kisi Word awal dan standar **Product Quality ISO/IEC 25010:2023**, tanpa menyamakan `Quality-in-Use ISO/IEC 25019:2023` dengan tes otomatis. Seluruh **20 kasus** telah diaudit status buktinya, tetapi tidak semuanya sudah bisa diuji sepenuhnya tanpa pengguna atau lingkungan khusus.
+
+### 9.1 Hasil pemetaan 20 kasus instrumen (suite otomatis dan cakupan)
+
+| Kode | Ruang lingkup utama | Status bukti di runner PHP | Pembatas interpretasi |
+| --- | --- | --- | --- |
+| TC01 | Login/peran fixture demo | **PASS_SCOPED** | Alur browser diuji terpisah |
+| TC02 | Oracle nilai kuis | **PASS_SCOPED** | Sebagian konfigurasi kuis |
+| TC03 | Isolasi adaptif/kontrol | **PASS_SCOPED** | Tidak ada pengambilan data siswa |
+| TC04 | Stress query/dashboard | **PARTIAL** | 20-VU HTTP smoke terpisah, bukan produksi |
+| TC05 | Pengenalan dan learnability pengguna baru | **NOT_TESTED** | Tidak ada peserta pemula |
+| TC06 | Kontrol keyboard dan UI | **PARTIAL** | Keyboard dasar browser diperiksa, bukan semua tugas |
+| TC07 | Penolakan input/kuis belum layak | **PASS_SCOPED** | Semua form lain belum tercakup |
+| TC08 | Aksesibilitas | **PARTIAL** | Ditemukan masalah axe; audit manual/assistive belum ada |
+| TC09 | Pesan status/empty/error | **PARTIAL** | Bahasa UI diuji pada kode; pemahaman nyata tidak diobservasi |
+| TC10 | Keandalan operasional | **PARTIAL** | Stabilitas fixture demo, bukan field uptime |
+| TC11 | Failure injection AI quiz | **PASS_SCOPED** | Sebagian kegagalan provider disimulasikan |
+| TC12 | Backup dan restore | **NOT_TESTED dalam runner ini** | Bukti pendukung MySQL historis sintetis ada di PR #38 |
+| TC13 | Proteksi akses | **PASS_SCOPED** | Bukan penetration test |
+| TC14 | Integritas event/snapshot | **PASS_SCOPED** | SQLite fixture; bukan staging historis nyata |
+| TC15 | Pelacakan aktor/event | **PARTIAL** | Belum mengaudit semua tindakan kritis |
+| TC16 | Login dan role authorization | **PASS_SCOPED** | Bukan penilaian semua ancaman autentikasi |
+| TC17 | Penanganan error/diagnosis | **PARTIAL** | Logging privat lengkap belum diperiksa |
+| TC18 | Pengujian regresi | **PASS_SCOPED** | 3 tes MySQL khusus skipped dalam SQLite, CI MySQL terpisah |
+| TC19 | Cross-browser/mobile | **NOT_TESTED dalam runner PHP** | Diukur *terpisah* di 9 browser×viewport dan ditemukan masalah aksesibilitas |
+| TC20 | Setup instalasi/seed | **PARTIAL** | Lingkungan disposable CI, bukan target produksi |
+
+**Ringkasan pemetaan runner PHP (bukan jumlah karakteristik ISO yang lulus):** **9 PASS_SCOPED; 8 PARTIAL; 3 NOT_TESTED**. Semua kelas yang dipilih berhasil dieksekusi tanpa FAIL/BLOCKED dalam runner PHP. **14 kelas tes PHPUnit unik terpilih = 156 tests PASS dan 871 assertions**. Full regression seluruh aplikasi pada runner tersebut = **574 tests PASS / 3.827 assertions, 3 MySQL-only skipped**. Jangan menjumlahkan lagi subset dengan keseluruhan karena terjadi tumpang tindih.
+
+**Bukti unduh:** pada [GitHub Actions #47140506469](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506469), artefak `r5-iso-25010-expanded-php-evidence`: `expanded_results.json`, `expanded_results.csv`, `expanded_summary.md`, dan keluaran enam kasus awal.
+
+### 9.2 Pengujian TC04 — HTTP performance smoke 20 virtual users
+
+**Konfigurasi:** GitHub Actions Ubuntu, Laravel 13 `php artisan serve` **satu worker pengembangan**, PHP 8.4, SQLite demo sementara, `AI_PROVIDER=mock`; target `127.0.0.1:8000`, tanpa koneksi luar, tanpa data riil. **20 concurrent virtual users × 4 batch = 80 HTTP GET** ke endpoint publik `/login` dan `/courses`, setelah warmup. Tidak mengukur request terautentikasi atau provider AI.
+
+| Metrik aktual | Hasil |
+| --- | ---: |
+| Jumlah VU simultan | 20 |
+| Jumlah request terukur | 80 |
+| Median waktu respons | **92,753 ms** |
+| Persentil ke-95 / p95 | **162,963 ms** |
+| Maksimum | **181,947 ms** |
+| Error HTTP/transport | **0** |
+| Error rate | **0,0%** |
+| Penilaian terhadap ambang usulan `p95 ≤ 3.000 ms` dan error rate `<1%` | **PASS_PROVISIONAL (lingkungan smoke khusus)** |
+
+**Interpretasi:** ini bukti numerik terukur yang sah **untuk 80 request publik pada server CI satu worker**, bukan bukti bahwa 20 sesi pengguna penuh/kuis simultan bisa beroperasi dengan kecepatan tersebut pada infrastruktur sekolah atau produksi. Ambang usulan bukan nilai yang ditetapkan ISO. **TC04 tetap PARTIAL** sampai uji pada target hosting, dataset, dan proses yang relevan.
+
+### 9.3 Pengujian TC06 / TC08 / TC19 — browser dan aksesibilitas otomatis
+
+**Pengukuran aktual:** Chromium, Firefox, dan WebKit Linux; viewport 375, 768, dan 1280 piksel; **9 kombinasi** dengan **18 halaman** `/student/courses` dan `/student/adaptive-recommendations` (akun demo adaptif). Pengecekan keyboard dasar dan **axe-core 4.10.3** menggunakan tag WCAG A/AA.
+
+| Hasil | Bukti |
+| --- | --- |
+| Seluruh 9 browser×viewport dapat dijalankan | **9/9**; 0 execution error |
+| Focus email → password dengan Tab | **9/9** dalam skenario login |
+| Horizontal overflow > 12px pada 18 halaman | **0** |
+| Axe `aria-progressbar-name`, impact serious | **9/9** kondisi halaman kursus (masing-masing 1 node) |
+| Axe `color-contrast`, impact serious | **16 dari 18** page scans; jumlah node berbeda per browser/layout |
+| Ringkasan 9 konteks | **ISSUES_DETECTED: 9**, bukan `PASS` aksesibilitas |
+
+**Temuan terkonfirmasi:** `aria-progressbar-name` perlu accessible name yang bermakna; `color-contrast` membutuhkan perbaikan token atau style warna yang didasarkan pada elemen temuan. Detail *rule IDs*, jumlah node dan konteks ada pada JSON artifact. Telah dibuat [Issue #40](https://github.com/Munfiatun/AI-LCMS/issues/40) sebagai pencatatan perbaikan yang perlu uji ulang.
+
+**Status kesimpulan:** lintas-browser untuk dua halaman dan ukuran layar tersebut telah **dijalankan**, namun aksesibilitas **belum lulus** (temuan serious). Axe otomatis tidak membuktikan WCAG seluruh aplikasi; belum ada inspeksi screen reader dengan pengguna, atau penggunaan Safari fisik/iOS. Browser WebKit Linux bukan pengganti penuh Safari pada perangkat Apple.
+
+**Bukti unduh:** artefak `r5-iso-25010-browser-load-evidence`, file `tc04_load_smoke.json`, `tc06_08_19_browser_matrix.json`, dan ringkasan MD, di [GitHub Actions #47140506469](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506469).
+
+### 9.4 Gerbang CI dan kesimpulan presentasi
+
+Pada commit `7b8f420e...` tercatat **lima workflow GitHub Actions berhasil dieksekusi**:
+- [ISO technical evidence #47140506469](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506469) — eksekusi regresi, load probe, browser/axe *success*; **issue aksesibilitas terdeteksi di output**, bukan seluruh kriteria PASS.
+- [Quality Gate #47140506470](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506470) — success.
+- [MySQL Concurrency #47140506518](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506518) — success.
+- [R5 Real Browser Readiness #47140506556](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506556) — success.
+- [ISO Instrument Validation #47140506501](https://github.com/Munfiatun/AI-LCMS/actions/runs/47140506501) — success; **ini pengujian instrumen secara teknis**, bukan penilaian ahli atau pengguna.
+
+**Kesimpulan yang sah untuk presentasi:** hasil pengujian Product Quality berbasis standar 2023 sudah memiliki bukti komputasional yang diperluas, termasuk skor kuis, kontrol akses, historis data, regresi, metrik p95 eksperimental, dan pemeriksaan lintas browser. **Ditemukan isu aksesibilitas yang harus diperbaiki dan diuji ulang**, sementara sejumlah karakteristik/indikator belum memiliki pengukuran yang cukup. **Belum dapat diklaim ISO/IEC 25010:2023 terpenuhi secara menyeluruh**, dan ISO/IEC 25019:2023 *Quality-in-Use* **belum diteliti empiris terhadap pengguna**. Semua temuan negatif dipertahankan, tidak diubah menjadi skor kelayakan.
+
+**Rencana tindak lanjut:** review pembimbing atas kriteria, perbaiki Issue #40 pada branch terpisah dan retest, uji keamanan/aksesibilitas serta performa pada lingkungan representatif, lakukan audit manual bila dibutuhkan, dan putuskan apakah penelitian Quality-in-Use dengan pengguna menjadi tahap berikutnya. **Tidak ada data asli siswa dan tidak ada perubahan algoritma produksi dalam evaluasi ini.**
