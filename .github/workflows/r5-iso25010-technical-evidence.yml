@@ -38,6 +38,18 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Set up Node.js for Blade/Vite rendering
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend and compile Vite manifest for HTTP tests
+        run: |
+          npm ci
+          npm run build
+          test -s public/build/manifest.json
+
       - name: Install dependencies and verify isolated environment
         shell: bash
         run: |
