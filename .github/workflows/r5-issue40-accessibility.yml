@@ -1,0 +1,111 @@
+name: R5 Issue 40 Accessibility Regression
+
+on:
+  pull_request:
+    branches:
+      - research/r5-ui-ux-simplification
+
+permissions:
+  contents: read
+
+jobs:
+  student-ui-axe-browser-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    env:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: sqlite
+      DB_URL: ""
+      AI_PROVIDER: mock
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      DEMO_USER_PASSWORD: r5-a11y-only-synthetic-ci-password
+
+    steps:
+      - name: Check out candidate UI patch
+        uses: actions/checkout@v5
+
+      - name: Install PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install project dependencies, Chromium, Firefox, WebKit, and axe
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+          npm install --no-save --ignore-scripts --package-lock=false axe-core@4.10.3
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium firefox webkit
+
+      - name: Provision disposable synthetic demo database
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = local
+          test "$DB_CONNECTION" = sqlite
+          test "$AI_PROVIDER" = mock
+          test -z "$DB_URL"
+          cp .env.example .env
+          php artisan key:generate
+          export DB_DATABASE="$GITHUB_WORKSPACE/database/r5-a11y-smoke.sqlite"
+          echo "DB_DATABASE=$DB_DATABASE" >> "$GITHUB_ENV"
+          touch "$DB_DATABASE"
+          php artisan migrate --force
+          php artisan db:seed --force
+          php artisan demo:check --json
+
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/r5-a11y-demo.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8000/up > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          tail -n 80 /tmp/r5-a11y-demo.log
+          exit 1
+
+      - name: Run nine cross-browser accessibility checks (fails on serious findings)
+        run: python3 scripts/research/r5_issue40_accessibility.py
+
+      - name: Publish measured results
+        if: always()
+        shell: bash
+        run: |
+          if [ -f artifacts/r5-accessibility/summary.md ]; then
+            cat artifacts/r5-accessibility/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Archive synthetic-only accessibility findings
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: r5-issue40-accessibility-evidence
+          path: artifacts/r5-accessibility/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Show isolated demo server errors if scan fails
+        if: failure()
+        run: tail -n 100 /tmp/r5-a11y-demo.log || true
