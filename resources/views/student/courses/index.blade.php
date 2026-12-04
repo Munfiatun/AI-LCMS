@@ -48,13 +48,13 @@
                                 <span class="text-slate-500">Progres Belajar</span>
                                 <strong class="{{ $enrollment->status === 'completed' ? 'text-emerald-300' : 'text-indigo-300' }}">{{ number_format($enrollment->progress_percentage, 0) }}% Selesai</strong>
                             </div>
-                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-950" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0, min(100, (float) $enrollment->progress_percentage)) }}">
+                            <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-950" role="progressbar" aria-label="Progres belajar kursus {{ $course->title }}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ max(0, min(100, (float) $enrollment->progress_percentage)) }}" aria-valuetext="{{ number_format(max(0, min(100, (float) $enrollment->progress_percentage)), 0) }} persen selesai">
                                 <div class="h-full rounded-full {{ $enrollment->status === 'completed' ? 'bg-emerald-500' : 'bg-indigo-500' }}" style="width: {{ max(0, min(100, (float) $enrollment->progress_percentage)) }}%"></div>
                             </div>
                         </div>
                     @endif
 
-                    <a href="{{ route('student.courses.continue', $course) }}" class="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-500">Lanjutkan Belajar</a>
+                    <a href="{{ route('student.courses.continue', $course) }}" class="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800">Lanjutkan Belajar</a>
                     <a href="{{ route('student.courses.progress', $course) }}" class="mt-3 block text-center text-sm font-semibold text-slate-400 hover:text-white">Lihat detail progres</a>
                 </article>
             @endforeach

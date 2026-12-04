@@ -26,7 +26,7 @@
         <section class="rounded-3xl border border-dashed border-slate-700 bg-slate-900/50 px-6 py-12 text-center">
             <h2 class="text-lg font-bold text-white">Belum ada rekomendasi adaptif aktif</h2>
             <p class="mx-auto mt-2 max-w-2xl text-sm leading-6 text-slate-500">Buka kursus atau kerjakan asesmen yang tersedia untuk melanjutkan belajarmu. Tidak semua aktivitas membutuhkan rekomendasi adaptif.</p>
-            <a href="{{ route('student.quizzes.index') }}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-cyan-600 px-5 py-3 text-sm font-bold text-white hover:bg-cyan-500">Lihat Kuis & Asesmen</a>
+            <a href="{{ route('student.quizzes.index') }}" class="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-cyan-700 px-5 py-3 text-sm font-bold text-white hover:bg-cyan-800">Lihat Kuis & Asesmen</a>
         </section>
     @else
         <div class="space-y-6">
@@ -93,11 +93,11 @@
                                 <p class="mt-2 text-sm leading-6 text-slate-500">Kerjakan satu aktivitas ini saja. Sistem akan menentukan langkah selanjutnya setelah ada progres baru.</p>
 
                                 @if($canReassess)
-                                    <a href="{{ route('student.quizzes.show', $currentFormative) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-cyan-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-cyan-500">Uji Pemahaman</a>
+                                    <a href="{{ route('student.quizzes.show', $currentFormative) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-cyan-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-cyan-800">Uji Pemahaman</a>
                                 @elseif($currentRow['activity_type'] === 'material' && $currentMaterial)
-                                    <a href="{{ route('student.materials.show', [$course, $currentMaterial]) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-500">{{ $currentRow['material_completed'] ? 'Buka Materi Lagi' : 'Mulai Belajar' }}</a>
+                                    <a href="{{ route('student.materials.show', [$course, $currentMaterial]) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800">{{ $currentRow['material_completed'] ? 'Buka Materi Lagi' : 'Mulai Belajar' }}</a>
                                 @elseif($currentRow['activity_type'] === 'diagnostic')
-                                    <a href="{{ route('student.quizzes.index') }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-cyan-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-cyan-500">Lengkapi Asesmen</a>
+                                    <a href="{{ route('student.quizzes.index') }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-cyan-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-cyan-800">Lengkapi Asesmen</a>
                                 @else
                                     <a href="{{ route('student.courses.progress', $course) }}" class="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm font-bold text-slate-200 transition hover:bg-slate-700">Buka Kursus</a>
                                 @endif
