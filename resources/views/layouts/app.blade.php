@@ -18,7 +18,7 @@
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="{{ auth()->user()->isInstructor() ? 'teacher-workspace' : '' }} flex h-full bg-slate-950 theme-surface text-slate-100 theme-heading antialiased selection:bg-indigo-500 selection:text-white"
+<body class="{{ request()->routeIs('student.*') ? 'student-workspace' : (auth()->user()->isInstructor() ? 'teacher-workspace' : '') }} flex h-full bg-slate-950 theme-surface text-slate-100 theme-heading antialiased selection:bg-indigo-500 selection:text-white"
       x-data="{ sidebarOpen: false }">
 
     <div x-show="sidebarOpen"
