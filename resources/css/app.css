@@ -594,3 +594,13 @@ html .teacher-workspace :is(.theme-accent-surface, .teacher-card-active) .theme-
         outline-color: Highlight !important;
     }
 }
+
+/*
+ * R5 Issue #40: secondary student text on dark slate cards/sidebar must
+ * remain legible. Use a student-route scope so instructor/admin palettes and
+ * the explicitly defined light-theme text tokens remain unchanged.
+ */
+html:not([data-theme='light']) .student-workspace [class~='text-slate-500'],
+html:not([data-theme='light']) .student-workspace [class~='text-slate-600'] {
+    color: #94a3b8;
+}
