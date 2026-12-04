@@ -1,0 +1,202 @@
+name: R5 ISO 25010 Technical Evidence (no respondents)
+
+on:
+  pull_request:
+    branches:
+      - research/r5-ui-ux-simplification
+
+permissions:
+  contents: read
+
+jobs:
+  scoped-product-quality-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ":memory:"
+      DB_URL: ""
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+
+    steps:
+      - name: Checkout exact pull request commit
+        uses: actions/checkout@v5
+
+      - name: Set up PHP, SQLite, and Composer
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Set up Node.js for Blade/Vite rendering
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install frontend and compile Vite manifest for HTTP tests
+        run: |
+          npm ci
+          npm run build
+          test -s public/build/manifest.json
+
+      - name: Install dependencies and verify isolated environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_ACTIONS" = true
+          test "$APP_ENV" = testing
+          test "$DB_CONNECTION" = sqlite
+          test "$DB_DATABASE" = ":memory:"
+          test -z "$DB_URL"
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run traceable technical acceptance cases (TC01, TC02, TC03, TC13, TC14, TC16)
+        id: acceptance
+        run: python3 scripts/research/r5_iso25010_technical_acceptance.py
+
+      - name: Run expanded TC01–TC20 instrument mapping with full regression
+        run: python3 scripts/research/r5_iso25010_expanded_evidence.py
+
+      - name: Show auditable limited-scope results in job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f artifacts/r5-iso25010-technical/summary.md ]; then
+            cat artifacts/r5-iso25010-technical/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f artifacts/r5-iso25010-expanded/expanded_summary.md ]; then
+            cat artifacts/r5-iso25010-expanded/expanded_summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'BLOCKED: scoped results were not generated.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Preserve synthetic-only machine-readable and human-readable evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: r5-iso-25010-expanded-php-evidence
+          path: |
+            artifacts/r5-iso25010-technical/
+            artifacts/r5-iso25010-expanded/
+          if-no-files-found: warn
+          retention-days: 30
+
+
+  product-ui-load-browser-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: sqlite
+      DB_URL: ""
+      AI_PROVIDER: mock
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      DEMO_USER_PASSWORD: r5-iso-only-synthetic-ci-password
+
+    steps:
+      - name: Checkout source under test
+        uses: actions/checkout@v5
+
+      - name: Prepare PHP, Node, Python
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, dom, fileinfo, pdo_sqlite, sqlite3
+          coverage: none
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Install app dependencies, Playwright and pinned axe
+        run: |
+          set -euo pipefail
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+          npm install --no-save --ignore-scripts --package-lock=false axe-core@4.10.3
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium firefox webkit
+
+      - name: Seed disposable synthetic DB and start loopback demo
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$APP_ENV" = local
+          test "$DB_CONNECTION" = sqlite
+          test "$AI_PROVIDER" = mock
+          test -z "$DB_URL"
+          cp .env.example .env
+          php artisan key:generate
+          export DB_DATABASE="$GITHUB_WORKSPACE/database/r5-iso-smoke.sqlite"
+          echo "DB_DATABASE=$DB_DATABASE" >> "$GITHUB_ENV"
+          touch "$DB_DATABASE"
+          php artisan migrate --force
+          php artisan db:seed --force
+          php artisan demo:check --json
+          nohup php artisan serve --host=127.0.0.1 --port=8000 > /tmp/r5-iso-demo.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8000/up > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/r5-iso-demo.log
+          exit 1
+
+      - name: TC04 actual exploratory 20-VU HTTP load
+        id: load
+        run: python3 scripts/research/r5_iso25010_load_smoke.py
+
+      - name: TC06 TC08 TC19 Chromium Firefox WebKit and axe automated matrix
+        id: browsers
+        run: python3 scripts/research/r5_iso25010_browser_matrix.py
+
+      - name: Write factual measured evidence to GitHub job summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f artifacts/r5-iso25010-expanded/tc04_load_smoke.md ]; then
+            cat artifacts/r5-iso25010-expanded/tc04_load_smoke.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ -f artifacts/r5-iso25010-expanded/tc06_08_19_browser_matrix.md ]; then
+            cat artifacts/r5-iso25010-expanded/tc06_08_19_browser_matrix.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Workflow success means measurements executed, NOT that all researcher thresholds were met." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload actual browser and performance measurements
+        uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: r5-iso-25010-browser-load-evidence
+          path: artifacts/r5-iso25010-expanded/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Local demo startup logs if failed
+        if: failure()
+        run: tail -n 80 /tmp/r5-iso-demo.log || true
